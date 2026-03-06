@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Writing Dojo | Master's Ink</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/compromise"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=JetBrains+Mono:wght@700&family=Bungee&display=swap');
+
+        :root {
+            --dojo-red: #ef4444;
+            --dojo-dark: #0f172a;
+            --dojo-panel: rgba(30, 41, 59, 0.7);
+            --dojo-purple: #a855f7; /* Master's Ink Theme Color */
+        }
+
+        body {
+            background-color: var(--dojo-dark);
+            color: #f1f5f9;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .font-bungee { font-family: 'Bungee', cursive; }
+
+        /* The Forge Text Area */
+        .forge-input {
+            width: 100%;
+            min-height: 140px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 1.5rem;
+            font-size: 1.25rem;
+            color: #e2e8f0;
+            outline: none;
+            transition: all 0.3s ease;
+            resize: none;
+            line-height: 1.6;
+        }
+        .forge-input:focus {
+            border-color: var(--dojo-purple);
+            box-shadow: 0 0 20px rgba(168, 85, 247, 0.2);
+            background: rgba(15, 23, 42, 0.95);
+        }
+
+        /* Animations */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        .shake-error {
+            animation: shake 0.4s ease-in-out;
+            border-color: #ef4444 !important;
+            background: rgba(239, 68, 68, 0.1) !important;
+        }
+        .success-glow {
+            border-color: var(--dojo-purple) !important;
+            box-shadow: 0 0 30px rgba(168, 85, 247, 0.3) !important;
+            background: rgba(168, 85, 247, 0.05) !important;
+        }
+
+        /* Belt Glows */
+        .belt-glow { transition: all 0.5s ease; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+        /* Training Set Buttons */
+        .set-btn { background: #1e293b; border: 1px solid #334155; color: #64748b; }
+        .set-btn.active { background: var(--dojo-purple); border-color: #c084fc; color: white; box-shadow: 0 0 10px rgba(168, 85, 247, 0.4); }
+
+        /* Light Mode Theme Overrides */
+        body.light { background-color: #f8fafc; color: #0f172a; }
+        body.light .bg-slate-950 { background-color: #e2e8f0 !important; border-color: #cbd5e1 !important; }
+        body.light .bg-slate-950\/95 { background-color: rgba(241, 245, 249, 0.95) !important; }
+        body.light .bg-slate-900 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; }
+        body.light .bg-slate-900\/80 { background-color: rgba(255, 255, 255, 0.9) !important; border-color: #e2e8f0 !important; }
+        body.light .bg-slate-800 { background-color: #ffffff !important; border-color: #e2e8f0 !important; }
+        body.light .text-white:not(.bg-purple-600):not(.bg-green-600) { color: #0f172a !important; }
+        body.light .text-slate-200 { color: #1e293b !important; }
+        body.light .text-slate-300 { color: #334155 !important; }
+        body.light .text-slate-400 { color: #475569 !important; }
+        body.light .text-slate-500 { color: #64748b !important; }
+        body.light .forge-input { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+        body.light .forge-input:focus { border-color: var(--dojo-purple) !important; background-color: #ffffff !important; box-shadow: 0 0 20px rgba(168, 85, 247, 0.15) !important; }
+        body.light .set-btn { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #475569 !important; }
+        body.light .set-btn.active { background-color: var(--dojo-purple) !important; color: #ffffff !important; border-color: #c084fc !important; box-shadow: 0 0 10px rgba(168, 85, 247, 0.3) !important; }
+        body.light #sensei-feedback { background-color: #f1f5f9 !important; border-left-color: #94a3b8 !important; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 transition-colors duration-300">
+
+    <!-- TIER SELECTION SCREEN -->
+    <div id="setup-screen" class="fixed inset-0 z-50 flex items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md">
+        <div class="max-w-2xl w-full p-8 rounded-3xl bg-slate-900 border border-slate-700 shadow-2xl relative overflow-hidden">
+            <button onclick="toggleTheme()" class="theme-toggle-btn absolute top-6 right-6 w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-lg hover:bg-slate-700 transition z-20">☀️</button>
+
+            <!-- Purple Glow -->
+            <div class="absolute -top-20 -right-20 w-64 h-64 bg-purple-600 rounded-full blur-[100px] opacity-20 pointer-events-none"></div>
+            
+            <!-- ====== WRITING DOJO BRAND HEADER ====== -->
+            <div class="text-center mb-8 relative z-10 flex flex-col items-center">
+                
+                <div class="flex items-center justify-center gap-3 md:gap-4 mb-4">
+                    <svg class="w-10 h-10 md:w-12 md:h-12 text-purple-500 shrink-0" viewBox="0 0 64 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M4,12 Q32,24 60,12 L60,18 Q32,30 4,18 Z" />
+                        <rect x="15" y="20" width="6" height="12" />
+                        <rect x="29" y="24" width="6" height="8" />
+                        <rect x="43" y="20" width="6" height="12" />
+                        <rect x="6" y="32" width="52" height="6" rx="2" />
+                        <rect x="14" y="38" width="8" height="22" rx="2" />
+                        <rect x="42" y="38" width="8" height="22" rx="2" />
+                    </svg>
+                    <h1 class="text-2xl md:text-4xl text-white mt-1 font-bungee italic" style="line-height: 1;">THE WRITING DOJO</h1>
+                </div>
+                
+                <span class="text-4xl mb-3 block drop-shadow-xl">⚔️</span>
+                
+                <p class="text-purple-500 font-black text-lg tracking-[0.2em] uppercase">Master's Ink</p>
+
+            </div>
+            <!-- ======================================= -->
+            
+            <div class="mb-8 relative z-10 text-center">
+                <label class="block text-[10px] font-bold mb-3 text-slate-500 uppercase tracking-widest text-center">Select Rhetoric Trial</label>
+                <div class="flex justify-center gap-2 flex-wrap" id="set-selectors">
+                    <button onclick="selectSet(0)" class="set-btn active px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Iron Trial</button>
+                    <button onclick="selectSet(1)" class="set-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Shadow Trial</button>
+                    <button onclick="selectSet(2)" class="set-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Storm Trial</button>
+                    <button onclick="selectSet(3)" class="set-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Dragon Trial</button>
+                    <button onclick="selectSet(4)" class="set-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Void Trial</button>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 relative z-10">
+                <!-- Apprentice -->
+                <button onclick="startDojo('apprentice')" class="flex flex-col items-center p-6 rounded-2xl bg-slate-800 border-2 border-slate-700 hover:border-purple-400 hover:bg-slate-700 transition group text-left w-full">
+                    <span class="text-3xl mb-3">📜</span>
+                    <h3 class="text-white font-black uppercase tracking-wider mb-2 text-center">The Apprentice</h3>
+                    <p class="text-xs text-slate-400 text-center">Year 4 Level<br>Simile, Metaphor, Alliteration.</p>
+                </button>
+
+                <!-- Scholar -->
+                <button onclick="startDojo('scholar')" class="flex flex-col items-center p-6 rounded-2xl bg-slate-800 border-2 border-purple-500 hover:bg-slate-700 hover:shadow-[0_0_20px_rgba(168,85,247,0.3)] transition group text-left w-full transform scale-105">
+                    <span class="text-3xl mb-3">🕯️</span>
+                    <h3 class="text-purple-400 font-black uppercase tracking-wider mb-2 text-center">The Scholar</h3>
+                    <p class="text-xs text-slate-400 text-center">Year 5/6 Level<br>Personify, Hyperbole, Asyndeton.</p>
+                </button>
+
+                <!-- Master -->
+                <button onclick="startDojo('master')" class="flex flex-col items-center p-6 rounded-2xl bg-slate-800 border-2 border-slate-700 hover:border-purple-400 hover:bg-slate-700 transition group text-left w-full">
+                    <span class="text-3xl mb-3">⛩️</span>
+                    <h3 class="text-white font-black uppercase tracking-wider mb-2 text-center">The Master</h3>
+                    <p class="text-xs text-slate-400 text-center">Year 7+ Level<br>Synecdoche, Oxymoron, Combo.</p>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN FORGE UI -->
+    <div id="main-app" class="hidden w-full max-w-[1200px] flex flex-col relative z-10 h-[90vh]">
+        
+        <div class="w-full flex justify-between items-center mb-3 px-2">
+            <button onclick="returnToSetup()" class="text-slate-400 hover:text-purple-400 transition flex items-center gap-2 text-[11px] font-black uppercase tracking-widest z-20">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                Return to Dojo
+            </button>
+            
+            <button onclick="toggleTheme()" class="theme-toggle-btn w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-sm hover:bg-slate-700 transition z-20 shadow-lg">☀️</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-0">
+            
+            <!-- LEFT PANEL: The Ninja Avatar -->
+            <div class="lg:col-span-4 bg-slate-900/80 rounded-3xl border border-slate-700 p-6 flex flex-col items-center justify-between shadow-xl backdrop-blur-sm">
+                
+                <div class="w-full text-center">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-1" id="tier-display">Tier: Scholar</div>
+                    <h2 class="text-2xl font-black text-white uppercase italic tracking-tighter" id="belt-name-display">White Belt</h2>
+                    <div class="mt-4 flex justify-center gap-1 w-full" id="progress-dots">
+                        <!-- Dots generated by JS -->
+                    </div>
+                </div>
+
+                <!-- Ninja Character SVG -->
+                <div class="relative w-full aspect-square max-w-[280px] my-auto flex items-center justify-center">
+                    <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow-2xl">
+                        <circle cx="100" cy="100" r="80" id="ninja-glow" fill="#a855f7" opacity="0.05" class="belt-glow"/>
+                        <path d="M 60 70 C 60 40, 140 40, 140 70 C 140 90, 120 100, 100 100 C 80 100, 60 90, 60 70 Z" fill="#1e293b"/>
+                        <path d="M 70 65 C 70 55, 130 55, 130 65 C 130 75, 70 75, 70 65 Z" fill="#fcd34d"/>
+                        <circle cx="90" cy="65" r="4" fill="#0f172a"/>
+                        <circle cx="110" cy="65" r="4" fill="#0f172a"/>
+                        <path d="M 85 60 L 95 62 M 115 60 L 105 62" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+                        <path d="M 65 100 L 135 100 L 145 180 L 55 180 Z" fill="#0f172a"/>
+                        <path d="M 100 100 L 110 180" stroke="#1e293b" stroke-width="4"/>
+                        <path d="M 65 100 Q 40 130 45 160" fill="none" stroke="#0f172a" stroke-width="18" stroke-linecap="round"/>
+                        <path d="M 135 100 Q 160 130 155 160" fill="none" stroke="#0f172a" stroke-width="18" stroke-linecap="round"/>
+                        
+                        <!-- THE BELT -->
+                        <path id="ninja-belt" d="M 58 140 L 142 140 L 140 155 L 60 155 Z" fill="#ffffff" class="belt-glow"/>
+                        <rect x="90" y="138" width="20" height="20" rx="3" fill="#ffffff" id="ninja-belt-knot" class="belt-glow"/>
+                        <path id="ninja-belt-tail1" d="M 95 158 L 85 185 L 98 185 Z" fill="#ffffff" class="belt-glow"/>
+                        <path id="ninja-belt-tail2" d="M 105 158 L 115 180 L 102 180 Z" fill="#ffffff" class="belt-glow"/>
+                    </svg>
+                </div>
+
+                <div id="sensei-feedback" class="w-full bg-slate-950 border-l-4 border-purple-500 p-4 rounded-r-xl transition-all duration-300 transform translate-y-0 opacity-100 min-h-[80px] flex items-center">
+                    <p class="text-sm text-slate-300 italic">"Ordinary ink states facts. The Master's Ink reveals truths."</p>
+                </div>
+            </div>
+
+            <!-- RIGHT PANEL: The Workspace -->
+            <div class="lg:col-span-8 flex flex-col gap-4">
+                
+                <!-- Objective Briefing -->
+                <div class="bg-slate-900/80 rounded-3xl border border-slate-700 p-8 shadow-xl">
+                    <div class="flex flex-col md:flex-row gap-6">
+                        <div class="flex-1">
+                            <h3 class="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                The Mundane Sentence
+                            </h3>
+                            <div id="target-tell" class="text-xl font-bold text-slate-200 leading-relaxed border-l-2 border-slate-500 pl-4 italic">
+                                <!-- Injected by JS -->
+                            </div>
+                        </div>
+
+                        <div class="md:w-72 bg-slate-950 p-5 rounded-2xl border border-purple-900/50 shadow-inner">
+                            <h3 class="text-[10px] font-black text-purple-400 uppercase tracking-[0.2em] mb-2 flex items-center gap-1">
+                                📖 Scroll of Wisdom
+                            </h3>
+                            <div id="wisdom-content" class="text-[10px] text-slate-300 space-y-2">
+                                <!-- Injected by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- The Editor (Input Area) -->
+                <div class="flex-1 bg-slate-900/80 rounded-3xl border border-slate-700 p-8 shadow-xl flex flex-col relative">
+                    <h3 class="text-[11px] font-black text-slate-500 uppercase tracking-[0.2em] mb-2" id="input-label">Inscribe your Masterpiece</h3>
+                    
+                    <textarea id="forge-textarea" class="forge-input flex-1" placeholder="Rewrite the sentence using the required device..." oninput="clearErrors()" spellcheck="false"></textarea>
+                    
+                    <div class="mt-6 flex justify-between items-center">
+                        <div class="text-xs font-bold text-slate-500" id="word-counter">Words: 0</div>
+                        
+                        <button id="btn-forge" onclick="attemptInscribe()" class="px-10 py-4 rounded-xl bg-purple-600 text-white font-black uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(168,85,247,0.4)] transition transform hover:scale-105 italic flex items-center gap-2">
+                            <span>INSCRIBE SCROLL</span> ✨
+                        </button>
+
+                        <button id="btn-next" onclick="nextLevel()" class="hidden px-10 py-4 rounded-xl bg-green-600 text-white font-black uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(34,197,94,0.4)] transition transform hover:scale-105 italic flex items-center gap-2">
+                            <span>NEXT BELT</span> 🥋
+                        </button>
+                    </div>
+
+                    <!-- Export Controls -->
+                    <div id="export-controls" class="mt-6 pt-4 border-t border-slate-800 flex justify-end gap-3 hidden">
+                        <button onclick="copyLog()" class="px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold uppercase tracking-widest hover:bg-slate-700 transition flex items-center gap-2">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                            Copy Log
+                        </button>
+                        <a href="mailto:" id="email-log-btn" onclick="emailLog(this)" class="px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold uppercase tracking-widest hover:bg-slate-700 transition flex items-center gap-2" style="text-decoration: none;">
+                            ✉️ Email Sensei
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victory-screen" class="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md hidden">
+        <div class="max-w-md w-full p-10 rounded-3xl bg-slate-900 border-2 border-purple-500 shadow-[0_0_50px_rgba(168,85,247,0.3)] text-center relative overflow-hidden">
+            <div class="text-6xl mb-4">📜</div>
+            <h2 class="text-4xl font-black mb-2 text-purple-500 uppercase tracking-tighter italic">Grandmaster Scribe!</h2>
+            <p class="text-slate-300 mb-6 text-sm">You have mastered the ancient arts of rhetoric. Your words carry the weight of a legend. Submit your log to your Sensei.</p>
+            
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <button onclick="copyLog()" class="w-full py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 font-bold text-[10px] uppercase tracking-widest hover:bg-slate-700 transition flex justify-center items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Copy Log
+                </button>
+                <a href="mailto:" id="email-log-btn-victory" onclick="emailLog(this)" class="w-full py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 font-bold text-[10px] uppercase tracking-widest hover:bg-slate-700 transition flex items-center justify-center gap-2" style="text-decoration: none;">
+                    ✉️ Email Sensei
+                </a>
+            </div>
+
+            <button onclick="location.reload()" class="w-full py-4 rounded-xl bg-purple-600 text-white font-black text-lg hover:bg-purple-500 transition uppercase tracking-widest italic">
+                Return to Dojo
+            </button>
+        </div>
+    </div>
+
+    <!-- Confirm Return Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md hidden">
+        <div class="max-w-sm w-full p-8 rounded-3xl bg-slate-900 border border-slate-700 shadow-2xl text-center">
+            <h2 class="text-2xl font-black mb-2 text-red-500 uppercase tracking-tighter italic">Abandon Trial?</h2>
+            <p class="text-slate-300 mb-8 text-sm">Are you sure you want to return to the selection screen? Your current rhetoric log will be lost.</p>
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="cancelReturn()" class="py-3 rounded-xl bg-slate-800 text-slate-300 font-bold uppercase tracking-widest hover:bg-slate-700 transition">Cancel</button>
+                <button onclick="confirmReturn()" class="py-3 rounded-xl bg-red-600 text-white font-bold uppercase tracking-widest hover:bg-red-500 transition shadow-[0_0_15px_rgba(239,68,68,0.4)]">Return</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const beltColors = [
+            { name: "White Belt", hex: "#ffffff", id: "white" },
+            { name: "Yellow Belt", hex: "#fde047", id: "yellow" },
+            { name: "Orange Belt", hex: "#f97316", id: "orange" },
+            { name: "Green Belt", hex: "#22c55e", id: "green" },
+            { name: "Blue Belt", hex: "#3b82f6", id: "blue" },
+            { name: "Purple Belt", hex: "#a855f7", id: "purple" },
+            { name: "Red Belt", hex: "#ef4444", id: "red" },
+            { name: "Brown Belt", hex: "#78350f", id: "brown" },
+            { name: "Black Belt", hex: "#111827", id: "black" },
+            { name: "Grandmaster", hex: "#fbbf24", id: "gold" }
+        ];
+
+        const countWords = (text) => text.trim().split(/\s+/).filter(w => w.length > 0).length;
+
+        // RHETORICAL DEVICES DATA
+        const devices = {
+            simile: {
+                name: "Simile",
+                scroll: "Comparing two things using 'like' or 'as'. <br><em>Ex: Her eyes shined like stars. He was as brave as a lion.</em>",
+                check: (t) => /\blike\b|\bas\b/i.test(t)
+            },
+            metaphor: {
+                name: "Metaphor",
+                scroll: "Stating one thing IS another to show a comparison. <br><em>Ex: The sun was a golden coin. He is a giant.</em>",
+                check: (t) => true // Hard to regex accurately, relying on student effort
+            },
+            personification: {
+                name: "Personification",
+                scroll: "Giving human traits or feelings to objects. <br><em>Ex: The wind screamed. The trees danced.</em>",
+                check: (t) => true
+            },
+            onomatopoeia: {
+                name: "Onomatopoeia",
+                scroll: "Words that imitate sounds. <br><em>Ex: Bang! Hiss. Crackle. Splash. Pop. Thud.</em>",
+                check: (t) => true 
+            },
+            alliteration: {
+                name: "Alliteration",
+                scroll: "Repeating the starting sound of nearby words. <br><em>Ex: Silent shadows slipped. Fierce fire flamed.</em>",
+                check: (t) => {
+                    const words = t.toLowerCase().match(/\b(\w+)\b/g);
+                    if (!words) return false;
+                    for (let i = 0; i < words.length - 1; i++) {
+                        if (words[i][0] === words[i+1][0]) return true;
+                    }
+                    return false;
+                }
+            },
+            hyperbole: {
+                name: "Hyperbole",
+                scroll: "Extreme exaggeration for effect. <br><em>Ex: I've told you a million times. He carried the world.</em>",
+                check: (t) => true
+            },
+            asyndeton: {
+                name: "Asyndeton",
+                scroll: "Removing conjunctions (and, but, so) to speed up the sentence. <br><em>Ex: He ran, he jumped, he fled.</em>",
+                check: (t) => (t.match(/,/g) || []).length >= 2 && !/\band\b|\bor\b/i.test(t)
+            },
+            polysyndeton: {
+                name: "Polysyndeton",
+                scroll: "Adding extra conjunctions (and/or) to slow it down. <br><em>Ex: It was cold and dark and rainy and silent.</em>",
+                check: (t) => (t.match(/\band\b|\bor\b/gi) || []).length >= 2
+            },
+            synecdoche: {
+                name: "Synecdoche",
+                scroll: "Using a part of something to represent the whole. <br><em>Ex: All hands on deck. Fresh wheels (car). The crown (king).</em>",
+                check: (t) => true
+            },
+            oxymoron: {
+                name: "Oxymoron",
+                scroll: "Combining two opposite words. <br><em>Ex: Deafening silence. Bittersweet. Cruel kindness.</em>",
+                check: (t) => true
+            }
+        };
+
+        // Trials: 0=Iron, 1=Shadow, 2=Storm, 3=Dragon, 4=Void
+        const dojoDataPools = {
+            apprentice: [
+                { device: 'simile', prompts: ["The knight fought well.", "The ninja moved fast.", "The rain fell hard.", "The dragon breathed fire.", "The robot moved quickly."] },
+                { device: 'metaphor', prompts: ["The sun was bright.", "The detective's eyes were sharp.", "The blizzard was strong.", "The fire was hot.", "The computer screen was a window."] },
+                { device: 'alliteration', prompts: ["The king spoke.", "The shadows moved.", "The wind blew.", "The wizard cast a spell.", "The stars shined."] },
+                { device: 'simile', prompts: ["His armor was shiny.", "She was quiet.", "The water was cold.", "The treasure was gold.", "The ship was sleek."] },
+                { device: 'metaphor', prompts: ["The hallway was dark.", "The city was a maze.", "The mountain was a giant.", "The forest was a green sea.", "The galaxy was a spinning top."] },
+                { device: 'alliteration', prompts: ["Brave soldiers fought.", "Dark daggers struck.", "Cold clouds gathered.", "Powerful potions bubbled.", "Metal machines marched."] },
+                { device: 'simile', prompts: ["The sword was sharp.", "The agent was sneaky.", "The mud was thick.", "The troll was ugly.", "The laser was fast."] },
+                { device: 'metaphor', prompts: ["The room was a furnace.", "The thief was a fox.", "The lightning was a spear.", "The witch was a serpent.", "The hacker was a ghost."] },
+                { device: 'alliteration', prompts: ["Shiny shields shattered.", "Silent spies searched.", "Heavy hurricane hit.", "Magic monsters moaned.", "Red robots raced."] },
+                { device: 'simile', limit: 12, prompts: ["The castle walls stood tall.", "The safe door opened.", "The trees snapped in the wind.", "The gem shined bright.", "The engine roared."] }
+            ],
+            scholar: [
+                { device: 'personification', prompts: ["The castle walls looked old.", "The shadows reached out.", "The storm screamed.", "The magic wand vibrated.", "The computer beeped."] },
+                { device: 'onomatopoeia', prompts: ["The sword hit the shield.", "The floor creaked.", "The waves hit the shore.", "The dragon roared.", "The door slammed."] },
+                { device: 'hyperbole', prompts: ["The army was very large.", "The thief was very fast.", "The hiker was very cold.", "The wizard was very old.", "The planet was very far."] },
+                { device: 'asyndeton', prompts: ["He fought and he bled and he won.", "She ran and she hid and she survived.", "The wind blew and the rain fell.", "The wizard sang and the fire rose.", "The ship launched and the stars blurred."] },
+                { device: 'personification', prompts: ["The armor was heavy.", "The alleyway was scary.", "The ice was slippery.", "The fire was hungry.", "The oxygen was low."] },
+                { device: 'onomatopoeia', prompts: ["The arrow hit the target.", "The spy stepped on glass.", "The thunder was loud.", "The potion bubbled.", "The laser hummed."] },
+                { device: 'hyperbole', prompts: ["He was very angry.", "The treasure was very expensive.", "The mountain was very high.", "The magic was very powerful.", "The explosion was very loud."] },
+                { device: 'asyndeton', prompts: ["They charged and they struck.", "He searched and he found.", "The storm came and the town fell.", "The dragon flew and the sky burned.", "The code broke and the system died."] },
+                { device: 'personification', prompts: ["The sun watched them.", "The trees whispered secrets.", "The ocean roared with rage.", "The earth trembled with fear.", "The ship groaned in the dark."] },
+                { device: 'hyperbole', limit: 14, prompts: ["The battle lasted a long time.", "The spy had many secrets.", "The blizzard was the worst ever.", "The wizard knew everything.", "The robot was built to last forever."] }
+            ],
+            master: [
+                { device: 'polysyndeton', prompts: ["The knight used his sword, shield and axe.", "The ninja had smoke, stars and rope.", "The storm brought rain, hail and wind.", "The dragon had fire, scales and claws.", "The ship had lasers, shields and fuel."] },
+                { device: 'synecdoche', prompts: ["The king sent his soldiers to war.", "The captain hired many sailors.", "The army marched forward.", "The villagers looked at the wizard.", "The pilot flew the spaceship."] },
+                { device: 'oxymoron', prompts: ["The battle was a beautiful disaster.", "The alley was full of bright shadows.", "The storm was a calm chaos.", "The magic was a cruel blessing.", "The cyborg had a living death."] },
+                { device: 'polysyndeton', prompts: ["He ran through the gates and the halls.", "She found the key and the map.", "The winds tore at the tents and the trees.", "The spell burned the grass and the stones.", "The virus deleted the files and the logs."] },
+                { device: 'synecdoche', prompts: ["The detective asked for hands to help.", "The spy needed a set of ears.", "The explorer checked his feet.", "The master asked for minds.", "The crew prepared the ship."] },
+                { device: 'oxymoron', prompts: ["The knight felt a heavy light.", "The spy found a public secret.", "The blizzard was a cold fire.", "The dragon was a small giant.", "The void was a crowded vacuum."] },
+                { device: 'polysyndeton', prompts: ["He fought for honor and glory and gold.", "She ran for safety and peace.", "The storm was loud and dark and cold.", "The dragon breathed fire and smoke and ash.", "The ship traveled fast and far and deep."] },
+                { device: 'synecdoche', prompts: ["The crown declared the war.", "The sails approached the island.", "The boots hit the ground.", "The staffs were raised.", "The heads of the council met."] },
+                { device: 'oxymoron', prompts: ["The king died a noble coward.", "The shadow was a visible darkness.", "The flood was an organized mess.", "The wizard lived a young old age.", "The hacker found a simple complexity."] },
+                { device: 'asyndeton', limit: 16, prompts: ["The army fell, the fortress crumbled, the kingdom died, the war ended.", "The spy ran, the alarm blared, the door locked, the mission failed.", "The wind howled, the trees snapped, the rain poured, the night came.", "The dragon roared, the sky burned, the town melted, the end began.", "The signal failed, the stars faded, the power died, the ship vanished."] }
+            ]
+        };
+
+        // --- STATE VARIABLES ---
+        let currentTier = 'scholar';
+        let currentLevel = 0;
+        let activeData = [];
+        let forgeLog = []; 
+        let currentSetIndex = 0; 
+        let isLightMode = false; 
+        const trialNames = ["Iron Trial", "Shadow Trial", "Storm Trial", "Dragon Trial", "Void Trial"];
+
+        function toggleTheme() {
+            isLightMode = !isLightMode;
+            document.body.classList.toggle('light');
+            document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+                btn.innerHTML = isLightMode ? '🌙' : '☀️';
+            });
+            if (activeData.length > 0 && !document.getElementById('main-app').classList.contains('hidden')) {
+                loadLevel();
+            }
+        }
+
+        function selectSet(index) {
+            currentSetIndex = index;
+            document.querySelectorAll('.set-btn').forEach((btn, i) => {
+                if (i === index) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+        }
+
+        function startDojo(tier) {
+            currentTier = tier;
+            currentLevel = 0;
+            forgeLog = []; 
+            
+            activeData = dojoDataPools[tier].map(beltPool => {
+                const rawSentence = beltPool.prompts[currentSetIndex] || beltPool.prompts[0]; 
+                return {
+                    raw: rawSentence,
+                    deviceObj: devices[beltPool.device],
+                    limit: beltPool.limit || 0
+                };
+            });
+            
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('export-controls').classList.add('hidden'); 
+            
+            const tierNames = { apprentice: "The Apprentice", scholar: "The Scholar", master: "The Master" };
+            document.getElementById('tier-display').innerText = `Tier: ${tierNames[tier]}`;
+            
+            buildProgressDots();
+            loadLevel();
+        }
+
+        function returnToSetup() {
+            if (currentLevel > 0) {
+                document.getElementById('confirm-modal').classList.remove('hidden');
+            } else {
+                confirmReturn();
+            }
+        }
+
+        function cancelReturn() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function confirmReturn() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('setup-screen').classList.remove('hidden');
+            forgeLog = [];
+            currentLevel = 0;
+        }
+
+        function buildProgressDots() {
+            const container = document.getElementById('progress-dots');
+            container.innerHTML = '';
+            for(let i=0; i<10; i++) {
+                const dot = document.createElement('div');
+                dot.id = `dot-${i}`;
+                dot.className = `w-6 h-2 rounded-full transition-all duration-300 ${i === 0 ? 'bg-white shadow-[0_0_8px_#ffffff]' : 'bg-slate-700'}`;
+                container.appendChild(dot);
+            }
+        }
+
+        function loadLevel() {
+            const levelInfo = activeData[currentLevel];
+            const beltData = beltColors[currentLevel];
+
+            let displayColor = beltData.hex;
+            if (isLightMode && beltData.id === 'white') displayColor = '#0f172a';
+
+            document.getElementById('belt-name-display').innerText = beltData.name;
+            document.getElementById('belt-name-display').style.color = displayColor;
+            
+            document.getElementById('target-tell').innerHTML = `"${levelInfo.raw}"`;
+            
+            document.getElementById('input-label').innerHTML = `Inscribe with <u>${levelInfo.deviceObj.name}</u>`;
+            document.getElementById('wisdom-content').innerHTML = levelInfo.deviceObj.scroll;
+            
+            const textarea = document.getElementById('forge-textarea');
+            textarea.value = '';
+            textarea.focus();
+            updateWordCount();
+            clearErrors();
+
+            document.getElementById('btn-forge').classList.remove('hidden');
+            document.getElementById('btn-next').classList.add('hidden');
+
+            updateNinjaBelt(beltData.hex, currentLevel === 8, currentLevel === 9); 
+            
+            for(let i=0; i<10; i++) {
+                const dot = document.getElementById(`dot-${i}`);
+                let dotColor = beltColors[i].hex;
+                if (isLightMode && beltColors[i].id === 'white') dotColor = '#0f172a';
+
+                if (i < currentLevel) {
+                    dot.style.backgroundColor = dotColor;
+                    dot.style.boxShadow = 'none';
+                    dot.style.opacity = '0.5';
+                } else if (i === currentLevel) {
+                    dot.style.backgroundColor = dotColor;
+                    dot.style.boxShadow = `0 0 10px ${dotColor}`;
+                    dot.style.opacity = '1';
+                } else {
+                    dot.style.backgroundColor = isLightMode ? '#cbd5e1' : '#334155';
+                    dot.style.boxShadow = 'none';
+                    dot.style.opacity = '1';
+                }
+            }
+
+            senseiSpeak(`Inscribe the scroll with a master stroke. Use your ${levelInfo.deviceObj.name}.`, "#94a3b8");
+        }
+
+        function updateNinjaBelt(hexCode, isBlack, isGold) {
+            const beltPaths = ['ninja-belt', 'ninja-belt-knot', 'ninja-belt-tail1', 'ninja-belt-tail2'];
+            const glow = document.getElementById('ninja-glow');
+            
+            let displayHex = hexCode;
+            if (isLightMode && hexCode === '#ffffff') displayHex = '#e2e8f0';
+
+            beltPaths.forEach(id => {
+                document.getElementById(id).setAttribute('fill', displayHex);
+            });
+            
+            if (isBlack) {
+                beltPaths.forEach(id => document.getElementById(id).setAttribute('stroke', '#334155'));
+                glow.setAttribute('fill', '#a855f7'); 
+                glow.setAttribute('opacity', '0.15');
+            } else if (isGold) {
+                beltPaths.forEach(id => document.getElementById(id).setAttribute('stroke', '#b45309'));
+                glow.setAttribute('fill', '#fbbf24');
+                glow.setAttribute('opacity', '0.2');
+            } else {
+                beltPaths.forEach(id => document.getElementById(id).removeAttribute('stroke'));
+                glow.setAttribute('fill', (isLightMode && hexCode === '#ffffff') ? '#94a3b8' : displayHex);
+                glow.setAttribute('opacity', '0.1');
+            }
+        }
+
+        document.getElementById('forge-textarea').addEventListener('input', updateWordCount);
+
+        function updateWordCount() {
+            const text = document.getElementById('forge-textarea').value;
+            const words = countWords(text);
+            const levelInfo = activeData[currentLevel];
+            const counter = document.getElementById('word-counter');
+            
+            if (levelInfo && levelInfo.limit > 0) {
+                counter.innerHTML = `Words: <span class="${words > levelInfo.limit ? 'text-red-500' : 'text-green-500'}">${words}</span> <span class="font-normal text-[10px]">(Max ${levelInfo.limit} words)</span>`;
+            } else {
+                counter.innerHTML = `Words: <span class="text-purple-500">${words}</span>`;
+            }
+        }
+
+        function clearErrors() {
+            const textarea = document.getElementById('forge-textarea');
+            textarea.classList.remove('shake-error');
+            textarea.classList.remove('success-glow');
+        }
+
+        function attemptInscribe() {
+            const textarea = document.getElementById('forge-textarea');
+            const text = textarea.value.trim();
+            const levelInfo = activeData[currentLevel];
+            const words = countWords(text);
+
+            if (words < 3) {
+                triggerError("Your inscription is too short. Scribes must be thorough.");
+                return;
+            }
+
+            if (levelInfo.limit > 0 && words > levelInfo.limit) {
+                triggerError(`Grandmaster rules: Your inscription must be ${levelInfo.limit} words or less.`);
+                return;
+            }
+
+            if (text.toLowerCase() === levelInfo.raw.toLowerCase()) {
+                triggerError("You just copied the mundane sentence! You must apply your wisdom.");
+                return;
+            }
+
+            // Check if the required device is present (for simple regex-able ones)
+            const isValid = levelInfo.deviceObj.check(text);
+
+            if (!isValid) {
+                triggerError(`Mission Failed. I do not see the ${levelInfo.deviceObj.name.toUpperCase()} in your writing. Read the scroll.`);
+                return;
+            }
+
+            triggerSuccess();
+        }
+
+        function triggerError(msg) {
+            const textarea = document.getElementById('forge-textarea');
+            textarea.classList.remove('shake-error');
+            void textarea.offsetWidth; 
+            textarea.classList.add('shake-error');
+            senseiSpeak(`❌ ${msg}`, "#ef4444");
+        }
+
+        function triggerSuccess() {
+            const textarea = document.getElementById('forge-textarea');
+            textarea.classList.add('success-glow');
+            
+            if (!forgeLog[currentLevel]) {
+                forgeLog[currentLevel] = {
+                    belt: beltColors[currentLevel].name,
+                    raw: activeData[currentLevel].raw,
+                    device: activeData[currentLevel].deviceObj.name,
+                    forged: textarea.value.trim()
+                };
+                document.getElementById('export-controls').classList.remove('hidden');
+            }
+            
+            const beltColor = beltColors[currentLevel].hex;
+            confetti({
+                particleCount: 100,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: [beltColor, '#a855f7', '#ffffff'] 
+            });
+
+            senseiSpeak(`✅ Truly poetic. The scroll is now legendary.`, "#22c55e");
+            
+            document.getElementById('btn-forge').classList.add('hidden');
+            document.getElementById('btn-next').classList.remove('hidden');
+        }
+
+        function nextLevel() {
+            currentLevel++;
+            if (currentLevel >= 10) {
+                showVictory();
+            } else {
+                loadLevel();
+            }
+        }
+
+        function senseiSpeak(msg, colorHex) {
+            const box = document.getElementById('sensei-feedback');
+            box.style.borderLeftColor = colorHex;
+            box.innerHTML = `<p class="text-sm font-bold italic" style="color: ${colorHex}">${msg}</p>`;
+            
+            box.classList.add('translate-y-2');
+            setTimeout(() => box.classList.remove('translate-y-2'), 200);
+        }
+
+        function generateLogText() {
+            const tierNames = { apprentice: "The Apprentice", scholar: "The Scholar", master: "The Master" };
+            let text = `WRITING DOJO: MASTER'S INK LOG\n`;
+            text += `Tier: ${tierNames[currentTier]}\n`;
+            text += `Trial: ${trialNames[currentSetIndex]}\n`;
+            text += `Rhetoric Mastered: ${forgeLog.filter(Boolean).length}/10\n\n`;
+            
+            forgeLog.forEach((entry) => {
+                if(!entry) return;
+                text += `${entry.belt} - "${entry.raw}" - Device [${entry.device}]: ${entry.forged}\n`;
+            });
+            
+            return text;
+        }
+
+        function generateLogHTML() {
+            const tierNames = { apprentice: "The Apprentice", scholar: "The Scholar", master: "The Master" };
+            let html = `<div style="color: #000000 !important; background-color: transparent !important; font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.5;">`;
+            html += `<strong style="color: #000000 !important;">WRITING DOJO: MASTER'S INK LOG</strong><br>`;
+            html += `<span style="color: #000000 !important;">Tier: ${tierNames[currentTier]}</span><br>`;
+            html += `<span style="color: #000000 !important;">Trial: ${trialNames[currentSetIndex]}</span><br>`;
+            html += `<span style="color: #000000 !important;">Rhetoric Mastered: ${forgeLog.filter(Boolean).length}/10</span><br><br>`;
+            
+            forgeLog.forEach((entry) => {
+                if(!entry) return;
+                html += `<span style="color: #000000 !important;">${entry.belt} - <em>"${entry.raw}"</em> - <u>Device [${entry.device}]</u>: <strong>${entry.forged}</strong></span><br>`;
+            });
+            
+            html += `</div>`;
+            return html;
+        }
+
+        function copyLog() {
+            const html = generateLogHTML();
+            const temp = document.createElement("div"); 
+            temp.innerHTML = html;
+            temp.style.all = "initial"; 
+            temp.style.position = "absolute";
+            temp.style.left = "-9999px";
+            temp.style.top = "0";
+            temp.style.color = "#000000";
+            temp.style.backgroundColor = "#ffffff";
+            document.body.appendChild(temp); 
+            
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(temp);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            
+            document.execCommand("copy"); 
+            document.body.removeChild(temp);
+            selection.removeAllRanges();
+            
+            senseiSpeak("Combat log copied to clipboard. Show your Sensei.", "#a855f7");
+        }
+
+        function emailLog(el) {
+            const text = generateLogText();
+            const tierNames = { apprentice: "The Apprentice", scholar: "The Scholar", master: "The Master" };
+            const subject = encodeURIComponent(`Writing Dojo: Master's Ink Log - ${tierNames[currentTier]} (${trialNames[currentSetIndex]})`);
+            const body = encodeURIComponent(text);
+            el.href = `mailto:?subject=${subject}&body=${body}`;
+            senseiSpeak("Email dispatch ready.", "#a855f7");
+        }
+
+        function showVictory() {
+            document.getElementById('main-app').classList.add('blur-sm');
+            const vs = document.getElementById('victory-screen');
+            vs.classList.remove('hidden');
+            
+            const duration = 3000;
+            const end = Date.now() + duration;
+            (function frame() {
+                confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#fbbf24', '#a855f7'] });
+                confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#fbbf24', '#a855f7'] });
+                if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+        }
+
+        document.getElementById('forge-textarea').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!document.getElementById('btn-forge').classList.contains('hidden')) {
+                    attemptInscribe();
+                } else {
+                    nextLevel();
+                }
+            }
+        });
+
+    </script>
+</body>
+</html>
